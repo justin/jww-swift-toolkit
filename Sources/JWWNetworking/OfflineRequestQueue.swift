@@ -162,8 +162,9 @@ public actor OfflineRequestQueue {
         } catch {
             try Task.checkCancellation()
             guard running else { throw OfflineQueueError.stopped }
-            guard isRetryableFailure(error) else { throw (error as? HTTPRetryFailure)?.networkError ?? error }
-            guard now() < createdAt.addingTimeInterval(policy.maximumAge) else { throw error }
+            guard isRetryableFailure(error), now() < createdAt.addingTimeInterval(policy.maximumAge) else {
+                throw (error as? HTTPRetryFailure)?.networkError ?? error
+            }
             let snapshot = try makeSnapshot(request: request, requiresAuthentication: template is any AuthenticatedRequest)
             let id = UUID()
             try await store.sweep(configuration: configuration, now: now())

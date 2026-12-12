@@ -435,4 +435,25 @@ struct OfflineRequestQueueTests {
         #expect(try await fixture.store.pendingRequests(configuration: fixture.configuration, now: fixture.clock.now()).isEmpty)
     }
 
+    @Test
+    func testExpiredInitialHTTPFailureReturnsPublicError() async throws {
+        let fixture = try OfflineQueueFixture(retryableHTTPStatusCodes: [503])
+        defer { try? fixture.remove() }
+        let queue = OfflineRequestQueue(client: fixture.client, configuration: fixture.configuration, store: fixture.store,
+                                        now: fixture.clock.now, random: { 0.5 }, sleep: { _ in try await Task.sleep(for: .seconds(3_600)) },
+                                        transport: { _, _, _ in
+            fixture.clock.advance(10)
+            return HTTPResult(data: Data(), statusCode: 503)
+        })
+        try await queue.start()
+        do {
+            _ = try await queue.send(template: fixture.template, policy: RetryPolicy(schedule: .fixed(1), maximumAge: 10),
+                                     operation: "update", replaySafety: .idempotent)
+            Issue.record("Expected an HTTP failure")
+        } catch JWWNetworkError.requestFailed(code: 503, message: _) {
+            #expect(try await queue.pendingStatuses().isEmpty)
+        }
+        await queue.stop()
+    }
+
 }
