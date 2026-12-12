@@ -28,13 +28,14 @@ public extension UIControl {
     @MainActor
     private final class EventSubscription<Target: Subscriber>: @MainActor Subscription where Target.Input == Void {
         private var target: Target?
+        private var demand: Subscribers.Demand = .none
 
         init(target: Target) {
             self.target = target
         }
 
         func request(_ demand: Subscribers.Demand) {
-            // No-op
+            self.demand += demand
         }
 
         func cancel() {
@@ -43,10 +44,10 @@ public extension UIControl {
 
         @objc
         func trigger() {
-            // Whenever an event was triggered by the underlying
-            // UIControl instance, we'll simply pass Void to our
-            // target to emit that event:
-            _ = target?.receive(())
+            guard let target, demand > .none else { return }
+            demand -= 1
+            let additionalDemand = target.receive(())
+            demand += additionalDemand
         }
 
     }
