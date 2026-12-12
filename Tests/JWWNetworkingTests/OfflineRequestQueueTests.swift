@@ -4,6 +4,29 @@ import Testing
 
 struct OfflineRequestQueueTests {
     @Test
+    func testReceiptSweepPreservesInFlightSuccessAfterExpiration() async throws {
+        let fixture = try OfflineQueueFixture()
+        defer { try? fixture.remove() }
+        let transport = OfflineBlockedTransport(initialFailure: false)
+        let queue = OfflineRequestQueue(client: fixture.client, configuration: fixture.configuration, store: fixture.store,
+                                        now: fixture.clock.now, random: { 0.5 }, sleep: { _ in try await Task.sleep(for: .seconds(3_600)) },
+                                        transport: { try await transport.send($0, requiresAuthentication: $1, expiresAt: $2) })
+        let id = try await fixture.insert(policy: RetryPolicy(schedule: .fixed(10), maximumAge: 20))
+        fixture.clock.advance(10)
+        let events = await queue.events()
+        try await queue.start()
+        _ = try await nextDelay(in: transport.started)
+        fixture.clock.advance(10)
+        let receipts = try await queue.unacknowledgedCompletions()
+        await transport.finish()
+        #expect(receipts.isEmpty)
+        #expect(try await nextCompletion(in: events) == id)
+        await queue.stop()
+        let receipt = try #require(await queue.unacknowledgedCompletions().first)
+        guard case .success(204, _) = receipt.outcome else { Issue.record("Expected successful delivery"); return }
+    }
+
+    @Test
     func testConfiguredHTTPFailureSchedulesRetryAndManualRetryPreservesBudget() async throws {
         let fixture = try OfflineQueueFixture(retryableHTTPStatusCodes: [503])
         defer { try? fixture.remove() }
