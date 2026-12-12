@@ -64,6 +64,19 @@ struct AnyDecodableTests {
         #expect(result == expectedArray)
     }
 
+    @Test
+    func testNestedCollectionEquality() throws {
+        func decode(_ json: String) throws -> AnyDecodable {
+            try JSONDecoder().decode(AnyDecodable.self, from: Data(json.utf8))
+        }
+
+        let value = try decode(#"{"items":[1,null,{"active":true}],"name":"A"}"#)
+        #expect(value == value)
+        #expect(try value == decode(#"{"name":"A","items":[1,null,{"active":true}]}"#))
+        #expect(try value != decode(#"{"items":[1,null,{"active":false}],"name":"A"}"#))
+        #expect(try value != decode(#"{"items":[null,1,{"active":true}],"name":"A"}"#))
+    }
+
     private func decodedFixture() throws -> [String: AnyDecodable] {
         let data = try #require(fixture.data(using: .utf8))
         return try JSONDecoder().decode([String: AnyDecodable].self, from: data)

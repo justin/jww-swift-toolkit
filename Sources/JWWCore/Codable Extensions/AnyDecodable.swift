@@ -47,10 +47,12 @@ public struct AnyDecodable: Decodable, Equatable {
             return lhs == rhs
         case let (lhs as Double, rhs as Double):
             return lhs == rhs
-        case let (lhs as [AnyDecodable], rhs as [AnyDecodable]):
+        case let (lhs as AnyDecodable, rhs as AnyDecodable):
             return lhs == rhs
-        case let (lhs as [String: AnyDecodable], rhs as [String: AnyDecodable]):
-            return lhs == rhs
+        case let (lhs as [Any], rhs as [Any]):
+            return lhs.elementsEqual(rhs) { AnyDecodable($0) == AnyDecodable($1) }
+        case let (lhs as [String: Any], rhs as [String: Any]):
+            return lhs.mapValues { AnyDecodable($0) } == rhs.mapValues { AnyDecodable($0) }
         case is (NSNull, NSNull), is (Void, Void):
             return true
         default:
