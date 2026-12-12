@@ -34,6 +34,16 @@ public struct RetryPolicy: Codable, Sendable, Equatable {
         try validate()
     }
 
+    /// Returns the scheduled wait in seconds before a retry, sampling jitter on each call.
+    ///
+    /// The first retry after the initial attempt is 1. Lower values use the first interval.
+    /// A schedule of `.none` returns zero. Jitter never reduces the wait below one second,
+    /// or below the configured interval when that is shorter. Callers decide whether to
+    /// retry based on ``maximumRetries`` and ``maximumAge``.
+    public func delay(retry: Int) -> TimeInterval {
+        delay(retry: max(1, retry), random: Double.random(in: 0...1))
+    }
+
     var isEnabled: Bool { schedule != .none && maximumRetries > 0 }
 
     func validate() throws {

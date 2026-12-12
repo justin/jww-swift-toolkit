@@ -85,6 +85,9 @@ Jitter has a floor of one second, or the configured interval when shorter than o
 jitter never schedules an immediate retry. At the exponential cap, positive jitter is clipped to
 preserve the maximum delay.
 
+A custom retry loop can call ``RetryPolicy/delay(retry:)`` to get the same wait without using the
+queue. The caller enforces the retry limit and maximum age.
+
 The queue saves the chosen next-attempt date, so relaunch does not reset the schedule or retry budget.
 The reserved recovery date for an interrupted attempt is retained if it is still in the future.
 
