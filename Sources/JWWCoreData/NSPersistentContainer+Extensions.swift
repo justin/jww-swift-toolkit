@@ -40,13 +40,14 @@ public protocol JWWPersistentContainerProviding: AnyObject {
     /// Unload any persistent stores and truncate the data inside.
     func reset() throws
 
+    /// Runs the block in a background context and propagates errors from the block or the requested save.
     @available(iOS 15.0.0, macOS 12.0.0, tvOS 15.0.0, watchOS 8.0.0, *)
     func performBackgroundTask<T: Sendable>(
         andSave shouldSave: Bool,
         transactionAuthor: String?,
         contextName name: String?,
         block: @escaping @Sendable (NSManagedObjectContext) throws -> T
-    ) async rethrows -> T
+    ) async throws -> T
 }
 
 // MARK: Default Implementations
@@ -58,13 +59,14 @@ public extension JWWPersistentContainerProviding where Self: NSPersistentContain
         viewContext
     }
 
+    /// Runs the block in a background context and propagates errors from the block or the requested save.
     @available(iOS 15.0.0, macOS 12.0.0, tvOS 15.0.0, watchOS 8.0.0, *)
     func performBackgroundTask<T: Sendable>(
         andSave shouldSave: Bool,
         transactionAuthor: String? = nil,
         contextName name: String? = nil,
         block: @escaping @Sendable (NSManagedObjectContext) throws -> T
-    ) async rethrows -> T {
+    ) async throws -> T {
         try await self.performBackgroundTask { @Sendable context in
             context.transactionAuthor = transactionAuthor
             context.name = name

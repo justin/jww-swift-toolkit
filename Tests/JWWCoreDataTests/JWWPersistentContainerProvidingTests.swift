@@ -22,6 +22,21 @@ final class JWWPersistentContainerProvidingTests {
         #expect(sut.state == .loaded)
     }
 
+    @Test
+    func `background task propagates save validation errors`() async throws {
+        try await sut.loadPersistentStores()
+
+        do {
+            try await sut.performBackgroundTask(andSave: true) { context in
+                let person = NSEntityDescription.insertNewObject(forEntityName: CDPerson.entityName, into: context)
+                person.setValue(UUID(), forKey: "id")
+            }
+            Issue.record("Expected a missing birth date to prevent saving")
+        } catch {
+            #expect((error as NSError).code == NSValidationMissingMandatoryPropertyError)
+        }
+    }
+
     /// Validate we can perform a background task using Swift concurrency.
     @Test
     func `background task saves changes`() async throws {
