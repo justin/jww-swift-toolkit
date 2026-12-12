@@ -165,7 +165,7 @@ actor OfflineQueueStore: ModelActor {
     func sweep(configuration: OfflineQueueConfiguration, now: Date) throws {
         let accountID = configuration.accountID
         let expired = FetchDescriptor<Record>(predicate: #Predicate {
-            $0.accountID == accountID && $0.state != "terminal" && $0.expiresAt <= now
+            $0.accountID == accountID && $0.state == "waiting" && $0.expiresAt <= now
         })
         for record in try modelContext.fetch(expired) {
             _ = try finish(record.id, outcome: .failure(.expired), configuration: configuration, now: now)

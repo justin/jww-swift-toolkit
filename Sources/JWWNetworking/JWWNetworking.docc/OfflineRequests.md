@@ -103,8 +103,10 @@ can bring a retry forward even when the server supplied a later `Retry-After` de
 for delivery to begin; suspension can delay a scheduled retry.
 
 Expiration bounds pending lifetime. Replay checks the deadline again after authentication and delegate
-preparation, immediately before transmission. A single worker processes eligible operations without allowing a
-future-dated operation to block another ready request. It does not promise dependency ordering.
+preparation, immediately before transmission. Expiration sweeps leave active attempts alone, so a
+successful response can still be recorded after the deadline. A single worker processes eligible
+operations without allowing a future-dated operation to block another ready request. It does not
+promise dependency ordering.
 On relaunch or after suspension, overdue work is reevaluated against the current wall clock.
 
 ## Handle completions and cleanup
