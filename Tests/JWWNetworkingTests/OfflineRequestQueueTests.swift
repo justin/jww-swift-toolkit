@@ -170,7 +170,7 @@ struct OfflineRequestQueueTests {
         let queue = OfflineRequestQueue(client: fixture.client, configuration: fixture.configuration, store: fixture.store,
                                         now: { fixture.clock.now() }, random: { 0.5 }, sleep: { try await sleeper.sleep($0) },
                                         transport: { try await transport.send($0, requiresAuthentication: $1, expiresAt: $2) })
-        let delays = await sleeper.delays
+        let delays = sleeper.delays
         let events = await queue.events()
         try await queue.start()
         _ = try await queue.send(template: fixture.template,
