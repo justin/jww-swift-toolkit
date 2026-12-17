@@ -2,12 +2,21 @@ import Foundation
 import Synchronization
 
 /// Intercepts requests for one scoped harness and delivers their registered outcomes.
-///
-/// Foundation makes URLProtocol's Sendable conformance unavailable. The gate callback must
-/// retain access to this internal protocol instance across threads. Lifecycle state lives in a
-/// Mutex, and the recursive lock serializes every callback and inherited-property access in
-/// this subclass with startLoading/stopLoading. Keep this exception at the Foundation boundary.
-final class ScopedMockURLProtocol: URLProtocol, @unchecked Sendable {
+final class ScopedMockURLProtocol: URLProtocol {
+    /// A gate can release on any thread. Only scheduling crosses threads, and it takes
+    /// the lifecycle lock before routing client callbacks back to the loading thread.
+    private struct GateDelivery: @unchecked Sendable {
+        private weak var target: ScopedMockURLProtocol?
+
+        init(_ target: ScopedMockURLProtocol) {
+            self.target = target
+        }
+
+        func schedule() {
+            target?.scheduleGatedOutcome()
+        }
+    }
+
     /// Lifecycle data protected by the mutex independently of callback serialization.
     private struct State {
         /// Cancellation flag checked between callbacks, including reentrant cancellation by the client.
@@ -61,7 +70,8 @@ final class ScopedMockURLProtocol: URLProtocol, @unchecked Sendable {
             }
             if let gate = state.withLock({ $0.gate }) {
                 state.withLock { $0.pendingOutcome = outcome }
-                gate.enqueue(id: deliveryID) { [weak self] in self?.scheduleGatedOutcome() }
+                let delivery = GateDelivery(self)
+                gate.enqueue(id: deliveryID) { delivery.schedule() }
             } else {
                 finish(outcome)
             }
@@ -100,7 +110,8 @@ final class ScopedMockURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     /// A queued selector can outlive cancellation; taking the pending outcome makes it harmless afterward.
-    @objc private func finishGatedOutcome() {
+    @objc
+    private func finishGatedOutcome() {
         lock.withLock {
             let outcome = state.withLock { state in
                 let outcome = state.pendingOutcome
