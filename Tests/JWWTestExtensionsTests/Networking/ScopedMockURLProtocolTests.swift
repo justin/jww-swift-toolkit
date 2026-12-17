@@ -67,7 +67,8 @@ struct ScopedMockURLProtocolTests {
         let outcome: MockOutcome = failure ? .failure(URLError(.timedOut)) : .response(.text("body"))
         try network.expect(.init(.get, url: url), outcome: outcome, gate: gate)
         let client = ProtocolClient(cancelOnResponse: cancelOnResponse, expectedThread: Thread.current)
-        let protocolInstance = makeProtocol(network: network, url: url, client: client)
+        // The run loop block runs on this thread. Only the gate crosses to the release thread.
+        nonisolated(unsafe) let protocolInstance = makeProtocol(network: network, url: url, client: client)
         let runLoop = RunLoop.current
         let mode = RunLoop.Mode("ScopedMockURLProtocolTests")
         let port = Port()
